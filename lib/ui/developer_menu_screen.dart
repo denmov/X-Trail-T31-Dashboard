@@ -102,7 +102,7 @@ class _DeveloperMenuScreenState extends State<DeveloperMenuScreen> {
             children: [
               Expanded(
                 child: Text(
-                  'BT: ${_btState.name}',
+                  'BT: ${_btState.stringValue}',
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ),
