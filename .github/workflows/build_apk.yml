@@ -30,6 +30,26 @@ jobs:
           flutter create --platforms=android --org com.denmov --project-name xtrail_t31_monitor --no-pub .
           rm -f test/widget_test.dart
 
+      - name: Add Bluetooth runtime permissions
+        run: |
+          python3 - <<'PY'
+          import io
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = io.open(p, encoding='utf-8').read()
+          if 'BLUETOOTH_SCAN' not in s:
+              s = s.replace(
+                  '</manifest>',
+                  '    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" '
+                  'android:usesPermissionFlags="neverForLocation" />\n'
+                  '    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\n'
+                  '</manifest>',
+              )
+              io.open(p, 'w', encoding='utf-8').write(s)
+              print('manifest patched')
+          else:
+              print('manifest already patched')
+          PY
+
       - name: Get dependencies
         run: flutter pub get
 

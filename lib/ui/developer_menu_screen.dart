@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bluetooth_serial/flutter_bluetooth_serial.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../controllers/telemetry_controller.dart';
 
@@ -47,7 +48,31 @@ class _DeveloperMenuScreenState extends State<DeveloperMenuScreen> {
     setState(() => _btState = state);
   }
 
+  /// Запрашивает разрешения, нужные для Bluetooth:
+  /// BLUETOOTH_SCAN/CONNECT (Android 12+) + геолокацию (её плагин
+  /// ELM327 проверяет в ensurePermissions). Возвращает true, если всё выдано.
+  Future<bool> _ensureBluetoothPermissions() async {
+    final results = await [
+      Permission.bluetoothScan,
+      Permission.bluetoothConnect,
+      Permission.locationWhenInUse,
+    ].request();
+    return results.values.every((s) => s.isGranted);
+  }
+
+  void _showSnack(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(text)));
+  }
+
   Future<void> _discover() async {
+    final ok = await _ensureBluetoothPermissions();
+    if (!ok) {
+      _showSnack('Нет разрешений Bluetooth (SCAN/CONNECT). '
+          'Выдайте их в настройках приложения.');
+      return;
+    }
     setState(() {
       _discovering = true;
       _devices = [];
@@ -62,20 +87,42 @@ class _DeveloperMenuScreenState extends State<DeveloperMenuScreen> {
         if (!_devices.any((d) => d.address == device.address)) {
           setState(() => _devices.add(device));
         }
+      }, onError: (Object e) {
+        if (!mounted) return;
+        _showSnack('Ошибка поиска: $e');
       });
-    } catch (_) {
-      // Игнорируем ошибки поиска; список связанных устройств уже показан.
+    } catch (e) {
+      _showSnack('Ошибка поиска устройств: $e');
     } finally {
       if (mounted) setState(() => _discovering = false);
     }
   }
 
   Future<void> _connect(BluetoothDevice device) async {
+    final ok = await _ensureBluetoothPermissions();
+    if (!ok) {
+      _showSnack('Нет разрешений Bluetooth (SCAN/CONNECT).');
+      return;
+    }
+    try {
+      final bond = await FlutterBluetoothSerial.instance
+          .getBondStateForAddress(device.address);
+      if (!bond.isBonded) {
+        await FlutterBluetoothSerial.instance
+            .bondDeviceAtAddress(device.address);
+      }
+    } catch (e) {
+      // Спаривание — необязательный шаг; пробуем подключиться напрямую.
+      _showSnack('Спаривание: $e');
+    }
     await widget.controller.connect(
       device.address,
       deviceName: device.name ?? device.address,
     );
-    if (mounted) setState(() {});
+    if (mounted) {
+      _showSnack(widget.controller.statusMessage);
+      setState(() {});
+    }
   }
 
   Future<void> _sendManual() async {
