@@ -50,7 +50,12 @@ class TelemetryController extends ChangeNotifier {
   // ---------------------------------------------------------------------
 
   void _addLog(String direction, String ecu, String message) {
-    devLog.add(DevLogEntry(direction: direction, ecu: ecu, message: message));
+    devLog.add(DevLogEntry(
+      timestamp: DateTime.now(),
+      direction: direction,
+      ecu: ecu,
+      message: message,
+    ));
     if (devLog.length > 500) devLog.removeAt(0);
   }
 
